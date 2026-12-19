@@ -54794,6 +54794,118 @@
     "hasCustomAssemblyFormat": true
   },
   {
+    "name": "spirv.CL.native_cos",
+    "summary": "Compute cosine of x radians over an implementation-defined range.",
+    "description": "The maximum error is implementation-defined.\n\n    Result Type and x must be 32-bit floating-point or vector(2,3,4,8,16) of\n    32-bit floating-point values.\n\n    All of the operands, including the Result Type operand, must be of the\n    same type.\n\n    #### Example:\n\n    ```mlir\n    %2 = spirv.CL.native_cos %0 : f32\n    %3 = spirv.CL.native_cos %1 : vector<4xf32>\n    ```",
+    "operands": [
+      { "name": "operand", "type": "SPIRV_ScalarOrVectorOf<SPIRV_Float32>" }
+    ],
+    "results": [
+      { "name": "result", "type": "SPIRV_ScalarOrVectorOf<SPIRV_Float32>" }
+    ],
+    "traits": [
+      { "type": "SameOperandsAndResultType" }
+    ],
+    "assemblyFormat": "$operand `:` type($operand) attr-dict",
+    "hasCustomAssemblyFormat": true
+  },
+  {
+    "name": "spirv.CL.native_exp",
+    "summary": "Compute the base-e exponential of x over an implementation-defined range.",
+    "description": "The maximum error is implementation-defined.\n\n    Result Type and x must be 32-bit floating-point or vector(2,3,4,8,16) of\n    32-bit floating-point values.\n\n    All of the operands, including the Result Type operand, must be of the\n    same type.\n\n    #### Example:\n\n    ```mlir\n    %2 = spirv.CL.native_exp %0 : f32\n    %3 = spirv.CL.native_exp %1 : vector<4xf32>\n    ```",
+    "operands": [
+      { "name": "operand", "type": "SPIRV_ScalarOrVectorOf<SPIRV_Float32>" }
+    ],
+    "results": [
+      { "name": "result", "type": "SPIRV_ScalarOrVectorOf<SPIRV_Float32>" }
+    ],
+    "traits": [
+      { "type": "SameOperandsAndResultType" }
+    ],
+    "assemblyFormat": "$operand `:` type($operand) attr-dict",
+    "hasCustomAssemblyFormat": true
+  },
+  {
+    "name": "spirv.CL.native_exp2",
+    "summary": "Compute the base-2 exponential of x over an implementation-defined range.",
+    "description": "The maximum error is implementation-defined.\n\n    Result Type and x must be 32-bit floating-point or vector(2,3,4,8,16) of\n    32-bit floating-point values.\n\n    All of the operands, including the Result Type operand, must be of the\n    same type.\n\n    #### Example:\n\n    ```mlir\n    %2 = spirv.CL.native_exp2 %0 : f32\n    %3 = spirv.CL.native_exp2 %1 : vector<4xf32>\n    ```",
+    "operands": [
+      { "name": "operand", "type": "SPIRV_ScalarOrVectorOf<SPIRV_Float32>" }
+    ],
+    "results": [
+      { "name": "result", "type": "SPIRV_ScalarOrVectorOf<SPIRV_Float32>" }
+    ],
+    "traits": [
+      { "type": "SameOperandsAndResultType" }
+    ],
+    "assemblyFormat": "$operand `:` type($operand) attr-dict",
+    "hasCustomAssemblyFormat": true
+  },
+  {
+    "name": "spirv.CL.native_log",
+    "summary": "Compute natural logarithm of x over an implementation-defined range.",
+    "description": "The maximum error is implementation-defined.\n\n    Result Type and x must be 32-bit floating-point or vector(2,3,4,8,16) of\n    32-bit floating-point values.\n\n    All of the operands, including the Result Type operand, must be of the\n    same type.\n\n    #### Example:\n\n    ```mlir\n    %2 = spirv.CL.native_log %0 : f32\n    %3 = spirv.CL.native_log %1 : vector<4xf32>\n    ```",
+    "operands": [
+      { "name": "operand", "type": "SPIRV_ScalarOrVectorOf<SPIRV_Float32>" }
+    ],
+    "results": [
+      { "name": "result", "type": "SPIRV_ScalarOrVectorOf<SPIRV_Float32>" }
+    ],
+    "traits": [
+      { "type": "SameOperandsAndResultType" }
+    ],
+    "assemblyFormat": "$operand `:` type($operand) attr-dict",
+    "hasCustomAssemblyFormat": true
+  },
+  {
+    "name": "spirv.CL.native_log10",
+    "summary": "Compute a base 10 logarithm of x over an implementation-defined range.",
+    "description": "The maximum error is implementation-defined.\n\n    Result Type and x must be 32-bit floating-point or vector(2,3,4,8,16) of\n    32-bit floating-point values.\n\n    All of the operands, including the Result Type operand, must be of the\n    same type.\n\n    #### Example:\n\n    ```mlir\n    %2 = spirv.CL.native_log10 %0 : f32\n    %3 = spirv.CL.native_log10 %1 : vector<4xf32>\n    ```",
+    "operands": [
+      { "name": "operand", "type": "SPIRV_ScalarOrVectorOf<SPIRV_Float32>" }
+    ],
+    "results": [
+      { "name": "result", "type": "SPIRV_ScalarOrVectorOf<SPIRV_Float32>" }
+    ],
+    "traits": [
+      { "type": "SameOperandsAndResultType" }
+    ],
+    "assemblyFormat": "$operand `:` type($operand) attr-dict",
+    "hasCustomAssemblyFormat": true
+  },
+  {
+    "name": "spirv.CL.native_log2",
+    "summary": "Compute a base 2 logarithm of x over an implementation-defined range.",
+    "description": "The maximum error is implementation-defined.\n\n    Result Type and x must be 32-bit floating-point or vector(2,3,4,8,16) of\n    32-bit floating-point values.\n\n    All of the operands, including the Result Type operand, must be of the\n    same type.\n\n    #### Example:\n\n    ```mlir\n    %2 = spirv.CL.native_log2 %0 : f32\n    %3 = spirv.CL.native_log2 %1 : vector<4xf32>\n    ```",
+    "operands": [
+      { "name": "operand", "type": "SPIRV_ScalarOrVectorOf<SPIRV_Float32>" }
+    ],
+    "results": [
+      { "name": "result", "type": "SPIRV_ScalarOrVectorOf<SPIRV_Float32>" }
+    ],
+    "traits": [
+      { "type": "SameOperandsAndResultType" }
+    ],
+    "assemblyFormat": "$operand `:` type($operand) attr-dict",
+    "hasCustomAssemblyFormat": true
+  },
+  {
+    "name": "spirv.CL.native_sin",
+    "summary": "Compute sine of x radians over an implementation-defined range.",
+    "description": "The maximum error is implementation-defined.\n\n    Result Type and x must be 32-bit floating-point or vector(2,3,4,8,16) of\n    32-bit floating-point values.\n\n    All of the operands, including the Result Type operand, must be of the\n    same type.\n\n    #### Example:\n\n    ```mlir\n    %2 = spirv.CL.native_sin %0 : f32\n    %3 = spirv.CL.native_sin %1 : vector<4xf32>\n    ```",
+    "operands": [
+      { "name": "operand", "type": "SPIRV_ScalarOrVectorOf<SPIRV_Float32>" }
+    ],
+    "results": [
+      { "name": "result", "type": "SPIRV_ScalarOrVectorOf<SPIRV_Float32>" }
+    ],
+    "traits": [
+      { "type": "SameOperandsAndResultType" }
+    ],
+    "assemblyFormat": "$operand `:` type($operand) attr-dict",
+    "hasCustomAssemblyFormat": true
+  },
+  {
     "name": "spirv.CL.native_sqrt",
     "summary": "Compute square root of x over an implementation-defined range.",
     "description": "The maximum error is implementation-defined.\n\n    Result Type and x must be 32-bit floating-point or vector(2,3,4,8,16) of\n    32-bit floating-point values.\n\n    All of the operands, including the Result Type operand, must be of the\n    same type.\n\n    #### Example:\n\n    ```mlir\n    %2 = spirv.CL.native_sqrt %0 : f32\n    %3 = spirv.CL.native_sqrt %1 : vector<4xf32>\n    ```",
