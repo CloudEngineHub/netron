@@ -32658,7 +32658,7 @@
   {
     "name": "mpmd.assign",
     "summary": "assign operation",
-    "description": "Assigns a local tensor to a mesh as fully replicated within that mesh.\n\n    This is a temporary op that is introduced when lowering jax ops, to move\n    from local types to mesh types. These ops will be eliminated during import,\n    when the inputs and results of the func op become mesh tensors.\n\n    The mesh name of the result type should correspond to a mesh in the\n    topology, and its global type should be identical to the operand type.\n\n    The origin of the assign op is the origin of mesh, e.g. named_computation,\n    mesh inference, etc.",
+    "description": "Assigns an unassigned (regular) tensor to a mesh as fully replicated within\n    that mesh.\n\n    This is a temporary op introduced during lowering to move from unassigned\n    tensor types to mesh tensor types. These ops are eliminated during import\n    once the inputs and results of the function become mesh tensors.\n\n    The mesh name of the result type should correspond to a mesh in the\n    topology, and its global type should be identical to the operand type.\n\n    The optional `origin` attribute records where the mesh assignment came from\n    (e.g., `named_computation`, mesh inference, etc.).",
     "operands": [
       { "name": "tensor", "type": "AnyTensor" }
     ],
@@ -32703,7 +32703,7 @@
   {
     "name": "mpmd.for",
     "summary": "For operator",
-    "description": "Returns the result of executing a body function for a fixed number of\n    iterations, with the iteration index available in the body.\n\n    An optional unroll factor, that must divide the number of iterations,\n    can be specified to unroll the body of the op by that factor, i.e. for\n    unroll factor N, the body is replicated to create N copies and the number of\n    iterations is reduced by a factor of 1/N. Each copy except the first uses\n    the results of the previous copy instead of the block arguments, and the\n    iteration index is multiplied by the unroll factor and incremented after\n    every copy.\n\n    A for operator can accept and return any types, but the TypeID of these\n    must be the same -- e.g. all tensor types or all MPMD mesh types etc. This\n    allows us to use the op at various levels, sharing implementation and\n    transformations.",
+    "description": "Returns the result of executing a body function for a fixed number of\n    iterations, with the iteration index available in the body.\n\n    An optional unroll factor, that must divide the number of iterations,\n    can be specified to unroll the body of the op by that factor, i.e. for\n    unroll factor N, the body is replicated to create N copies and the number of\n    iterations is reduced by a factor of 1/N. Each copy except the first uses\n    the results of the previous copy instead of the block arguments, and the\n    iteration index is multiplied by the unroll factor and incremented after\n    every copy.\n\n    A for operator can accept and return any types, but the TypeID of these\n    must be the same -- e.g. all tensor types or all MPMD mesh types etc. This\n    allows us to use the op at various levels, sharing implementation and\n    transformations.\n\n    Example:\n\n    ```mlir\n    %0 = mpmd.for (%arg0) {iterations = 3 : ui32, unroll_factor = 3 : ui32}\n        (%arg1: tensor<10xui32>, %index: tensor<ui32>) {\n      %1 = stablehlo.add %arg1, %arg1 : tensor<10xui32>\n      mpmd.return %1 : tensor<10xui32>\n    } : tensor<10xui32>\n    ```",
     "operands": [
       { "name": "tensors", "type": "Variadic<AnyType>" }
     ],
@@ -32722,7 +32722,7 @@
   {
     "name": "mpmd.fragment",
     "summary": "fragment operation",
-    "description": "Assigns a computation, i.e. a block of operations, to a specific mesh in an\n    MPMD topology, that is intended to be executed as an individual SPMD program\n    fragment.\n\n    The fragment takes and returns only mesh tensors that are assigned to the\n    same mesh as the fragment.\n\n    The mesh name of the fragment should correspond to a mesh in the topology.\n\n    The fragment includes a list of origins, i.e., metadata with information re\n    the original named_computations that formed this fragment, and a staged_id\n    defined _iff_ it is a user defined fragment, i.e., it has a non-empty list\n    of origins. The optional in_shardings specifies the sharding of the\n    block arguments of a fragment, which correspond to the operands.\n    The optional out_shardings specifies the shardings of the results.\n\n    The fragment's region shouldn't have any free variables, and the type of\n    each block arguments and returned values in the region is the global tensor\n    type of the corresponding mesh tensor.",
+    "description": "Assigns a computation, i.e. a block of operations, to a specific mesh in an\n    MPMD topology, that is intended to be executed as an individual SPMD program\n    fragment.\n\n    The fragment takes and returns mesh tensors assigned to the same mesh as the\n    fragment.\n\n    The mesh name of the fragment should correspond to a mesh in the topology.\n\n    The fragment includes a list of origins (metadata regarding the original\n    `named_computation` ops that formed this fragment) and an optional\n    `stage_id` (printed as `stage=...`), which may only be set on user-defined\n    fragments (fragments with a non-empty list of origins). The optional\n    `in_shardings` attribute specifies the shardings of the block arguments,\n    which correspond to the operands; the optional `out_shardings` attribute\n    specifies the shardings of the results.\n\n    The fragment's region shouldn't have any free variables, and the type of\n    each block argument and returned value in the region is the global tensor\n    type of the corresponding mesh tensor.\n\n    Example:\n\n    ```mlir\n    %0 = mpmd.fragment<mesh=\"mesh1\", origin=[\"f1\"], stage=0> (%arg0) (%arg1: tensor<12x16xf32>) {\n      mpmd.return %arg1 : tensor<12x16xf32>\n    } : (!mpmd.mesh_tensor<\"mesh1\", tensor<12x16xf32>>)\n      -> (!mpmd.mesh_tensor<\"mesh1\", tensor<12x16xf32>>)\n    ```",
     "operands": [
       { "name": "inputs", "type": "Variadic<MeshTensorOrToken>" }
     ],
@@ -32747,7 +32747,7 @@
   {
     "name": "mpmd.fragment_call",
     "summary": "fragment call operation",
-    "description": "Represents a call to a function that holds an MPMD fragment body, i.e. a\n    computation assigned to a specific mesh in an MPMD topology, that is\n    intended to be executed as an individual SPMD program fragment.\n\n    The mesh name of the fragment should correspond to a mesh in the topology of\n    the enclosing function, and that mesh shape should match that of the callee.\n\n    The origin specifies the user named computations that contributed to this\n    fragment call e.g. through merging.\n\n    The function input and result types of the callee must be the local tensor\n    types of the corresponding mesh tensors of this op's operands and results\n    respectively.\n\n    Example:\n\n    ```mlir\n    %2 = mpmd.fragment_call<mesh=\"m1\", origin=[]> @my_fragment(%0, %1) :\n      (mesh_tensor<...>, mesh_tensor<...>) -> mesh_tensor<...>\n    ```",
+    "description": "Represents a call to a function that holds an MPMD fragment body, i.e. a\n    computation assigned to a specific mesh in an MPMD topology, that is\n    intended to be executed as an individual SPMD program fragment.\n\n    The mesh name of the fragment should correspond to a mesh in the topology of\n    the enclosing function, and that mesh shape should match that of the callee.\n\n    The origin specifies the user named computations that contributed to this\n    fragment call e.g. through merging.\n\n    The function input and result types of the callee must be the global tensor\n    types of the corresponding mesh tensors of this op's operands and results\n    respectively.\n\n    Example:\n\n    ```mlir\n    %2 = mpmd.fragment_call<mesh=\"m1\", origin=[]> @my_fragment(%0, %1) :\n      (!mpmd.mesh_tensor<\"m1\", tensor<4x8xf32>>, !mpmd.mesh_tensor<\"m1\", tensor<4x8xf32>>)\n      -> !mpmd.mesh_tensor<\"m1\", tensor<4x8xf32>>\n    ```",
     "operands": [
       { "name": "tensors", "type": "Variadic<Mpmd_MeshTensorType>" }
     ],
@@ -32764,7 +32764,7 @@
   {
     "name": "mpmd.named_computation",
     "summary": "named scope operation",
-    "description": "Groups a computation, i.e. a block of operations, and gives it a name and\n    a transpose count via the UserOrigin attribute. This NamedComputation can be\n    used to assign a mesh to the computation in MPMD or for optimizations.\n\n    The transpose count (default=0) denotes whether the named computation has\n    been produced by a certain number of JAX AD transpose transformations.\n\n    The op's region shouldn't have any free variables, and the type of\n    each block arguments and returned values in the region must be the same as\n    the type of the inputs and the return type of the op.",
+    "description": "Groups a computation, i.e. a block of operations, and gives it a name and\n    a transpose count via the UserOrigin attribute. This NamedComputation can be\n    used to assign a mesh to the computation in MPMD or for optimizations.\n\n    The transpose count (default=0) denotes whether the named computation has\n    been produced by a certain number of JAX AD transpose transformations.\n\n    The op's region shouldn't have any free variables, and the type of\n    each block argument and returned value in the region must be the same as\n    the type of the inputs and the return type of the op.\n\n    Example:\n\n    ```mlir\n    %0 = mpmd.named_computation<\"stage1\"> (%arg0) (%arg1: tensor<4x8xf32>) {\n      %1 = stablehlo.add %arg1, %arg1 : tensor<4x8xf32>\n      mpmd.return %1 : tensor<4x8xf32>\n    } : (tensor<4x8xf32>) -> tensor<4x8xf32>\n    ```",
     "operands": [
       { "name": "tensors", "type": "Variadic<HLO_TensorOrToken>" }
     ],
@@ -32785,7 +32785,7 @@
   {
     "name": "mpmd.named_tensor",
     "summary": "Assign a tensor to a mesh",
-    "description": "An identity op that associates the result of the tensor with a given name.\n    This NamedTensor can be used to assign a mesh to the tensor in MPMD.\n\n    NOTE: this is different than TagOp in that TagOp is used for naming a tensor\n    and can be used to partition that tensor. NamedTensorOp is for MPMD programs\n    for tensors that may be explicitly assigned to meshes.",
+    "description": "An identity op that associates a tensor with a given name so it can be\n    explicitly assigned to a mesh in MPMD.\n\n    Example:\n\n    ```mlir\n    %0 = mpmd.named_tensor %arg0 name=\"my_tensor\" : tensor<4x8xf32>\n    ```",
     "operands": [
       { "name": "tensor", "type": "AnyTensor" }
     ],
@@ -32821,7 +32821,8 @@
   },
   {
     "name": "mpmd.return",
-    "summary": "The `mpmd.return` operation terminates the regions attached to mpmd\n    region-based ops. It is variadic: it takes as arguments a list of values\n    whose types can be any (but of the same kind, e.g. `AnyTensor`) and\n    therefore can be reused at various levels of the MPMD IR stack.",
+    "summary": "Terminates regions attached to MPMD region-based ops.",
+    "description": "The `mpmd.return` operation terminates the regions attached to MPMD\n    region-based ops (`mpmd.named_computation`, `mpmd.fragment`, and\n    `mpmd.for`). It is variadic and accepts values of any type so it can be\n    reused across different levels of the MPMD IR stack.",
     "operands": [
       { "name": "results", "type": "Variadic<AnyType>" }
     ],
@@ -32830,7 +32831,7 @@
   {
     "name": "mpmd.transfer",
     "summary": "transfer operation",
-    "description": "Transfers a distributed tensor from one mesh to another.\n\n    The mesh names of the operand and result types should correspond to meshes\n    in the topology, and their global types should be identical.",
+    "description": "Transfers a distributed tensor across meshes (inter-mesh transfer) or\n    within the same mesh (intra-mesh transfer) to change its `memory_kind`\n    (such as between `\"device\"` and `\"pinned_host\"`) or its SPMD sharding.\n\n    The mesh names of the operand and result types should correspond to meshes\n    in the topology, and their global types should be identical.",
     "operands": [
       { "name": "tensor", "type": "Mpmd_MeshTensorType" }
     ],
@@ -32842,7 +32843,7 @@
   {
     "name": "mpmd.unassign",
     "summary": "unassign operation",
-    "description": "Unassigns a fully replicated tensor from a mesh.\n\n    This is a temporary op that is introduced when lowering jax ops, to move\n    from local types to mesh types. These ops will be eliminated during import,\n    when the inputs and results of the func op become mesh tensors.\n\n    The mesh name of the operand type should correspond to a mesh in the\n    topology, and its global type should be identical to the result type.",
+    "description": "Unassigns a fully replicated tensor from a mesh back to an unassigned\n    (regular) tensor.\n\n    This is a temporary op introduced during lowering to move from mesh tensor\n    types to unassigned tensor types. These ops are eliminated during import\n    once the inputs and results of the function become mesh tensors.\n\n    The mesh name of the operand type should correspond to a mesh in the\n    topology, and its global type should be identical to the result type.\n\n    The optional `origin` attribute records the source origin of the mesh\n    assignment.",
     "operands": [
       { "name": "tensor", "type": "Mpmd_MeshTensorType" }
     ],
@@ -54578,9 +54579,43 @@
     "hasCustomAssemblyFormat": true
   },
   {
+    "name": "spirv.CL.fmax_common",
+    "summary": "Return maximum of two finite floating-point operands",
+    "description": "Returns y if x < y, otherwise it returns x. If x or y are infinite or NaN,\n    the resulting values are poison.\n\n    Result Type, x and y must be floating-point or vector(2,3,4,8,16) of\n    floating-point values.\n\n    All of the operands, including the Result Type operand, must be of the\n    same type.\n\n    #### Example:\n\n    ```mlir\n    %2 = spirv.CL.fmax_common %0, %1 : f32\n    %3 = spirv.CL.fmax_common %0, %1 : vector<3xf16>\n    ```",
+    "operands": [
+      { "name": "lhs", "type": "SPIRV_ScalarOrVectorOf<SPIRV_Float>" },
+      { "name": "rhs", "type": "SPIRV_ScalarOrVectorOf<SPIRV_Float>" }
+    ],
+    "results": [
+      { "name": "result", "type": "SPIRV_ScalarOrVectorOf<SPIRV_Float>" }
+    ],
+    "traits": [
+      { "type": "SameOperandsAndResultType" }
+    ],
+    "assemblyFormat": "operands attr-dict `:` type($result)",
+    "hasCustomAssemblyFormat": true
+  },
+  {
     "name": "spirv.CL.fmin",
     "summary": "Return minimum of two floating-point operands",
     "description": "Returns y if y < x, otherwise it returns x. If one argument is a NaN, Fmin returns the other argument.\n    If both arguments are NaNs, Fmin returns a NaN.\n\n    Result Type,x and y must be floating-point or vector(2,3,4,8,16) of floating-point values.\n\n    All of the operands, including the Result Type operand, must be of the same type.\n\n    #### Example:\n\n    ```mlir\n    %2 = spirv.CL.fmin %0, %1 : f32\n    %3 = spirv.CL.fmin %0, %1 : vector<3xf16>\n    ```",
+    "operands": [
+      { "name": "lhs", "type": "SPIRV_ScalarOrVectorOf<SPIRV_Float>" },
+      { "name": "rhs", "type": "SPIRV_ScalarOrVectorOf<SPIRV_Float>" }
+    ],
+    "results": [
+      { "name": "result", "type": "SPIRV_ScalarOrVectorOf<SPIRV_Float>" }
+    ],
+    "traits": [
+      { "type": "SameOperandsAndResultType" }
+    ],
+    "assemblyFormat": "operands attr-dict `:` type($result)",
+    "hasCustomAssemblyFormat": true
+  },
+  {
+    "name": "spirv.CL.fmin_common",
+    "summary": "Return minimum of two finite floating-point operands",
+    "description": "Returns y if y < x, otherwise it returns x. If x or y are infinite or NaN,\n    the resulting values are poison.\n\n    Result Type, x and y must be floating-point or vector(2,3,4,8,16) of\n    floating-point values.\n\n    All of the operands, including the Result Type operand, must be of the\n    same type.\n\n    #### Example:\n\n    ```mlir\n    %2 = spirv.CL.fmin_common %0, %1 : f32\n    %3 = spirv.CL.fmin_common %0, %1 : vector<3xf16>\n    ```",
     "operands": [
       { "name": "lhs", "type": "SPIRV_ScalarOrVectorOf<SPIRV_Float>" },
       { "name": "rhs", "type": "SPIRV_ScalarOrVectorOf<SPIRV_Float>" }
