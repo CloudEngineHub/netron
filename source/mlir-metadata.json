@@ -33791,6 +33791,59 @@
     "assemblyFormat": "$lhs `,` $rhs oilist(\n      `rnd` `=` $rnd | `sat` `=` $sat | `ftz` `=` $ftz\n    )\n    attr-dict `:` type($res)"
   },
   {
+    "name": "nvvm.applypriority.async.bulk",
+    "summary": "Applies the evict_normal L2 cache eviction priority to a global address range",
+    "description": "Applies the `evict_normal` L2 cache eviction priority\n    to the address range `[ptr, ptr + size)`.\n    Cache lines in that range that are present in L2\n    and were previously marked `evict_last` are re-marked `evict_normal`;\n    other L2 cache lines in the range are unaffected.\n    The operation does not fetch data into L2.\n\n    `ptr` must be a global pointer aligned to 128 bytes.\n    `size` is the length of the range in bytes;\n    it may be a runtime value and must be a multiple of 16.\n\n    `evictPriority` defaults to `evict_normal` when omitted, which is the only\n    legal value.\n\n    The instruction completes as part of the bulk async-group;\n    use the existing bulk-group commit and wait operations\n    to synchronize with it.\n\n    Example:\n    ```mlir\n    nvvm.applypriority.async.bulk %ptr, %size\n    nvvm.applypriority.async.bulk %ptr, %size evict_priority = evict_normal\n    ```\n\n    [For more information, see PTX ISA](https://docs.nvidia.com/cuda/parallel-thread-execution/index.html#data-movement-and-conversion-instructions-applypriority)",
+    "operands": [
+      { "name": "ptr", "type": "LLVM_PointerGlobal" },
+      { "name": "size", "type": "I32" }
+    ],
+    "attributes": [
+      { "name": "evictPriority", "type": "DefaultValuedAttr<ConfinedAttr<CacheEvictionPriorityAttr{evict_normal|evict_first|evict_last|evict_unchanged|no_allocate}, [ EnumAttrIsOneOf < CacheEvictionPriorityAttr , [ EvictNormal ] > ]>, NVVM::CacheEvictionPriority::EvictNormal>" }
+    ],
+    "assemblyFormat": "$ptr `,` $size oilist(`evict_priority` `=` enum($evictPriority))\n    attr-dict"
+  },
+  {
+    "name": "nvvm.applypriority.async.bulk.tensor",
+    "summary": "Applies the evict_normal L2 cache eviction priority to a tensor region",
+    "description": "Applies the `evict_normal` L2 cache eviction priority\n    to the tensor region of the tensor map `tmaDescriptor`\n    selected by `coordinates` and `mode`.\n    Cache lines in that region that are present in L2\n    and were previously marked `evict_last` are re-marked `evict_normal`;\n    other L2 cache lines in the region are unaffected.\n    The operation does not fetch data into L2.\n\n    `tmaDescriptor` must be a generic pointer to the tensor map.\n    `mode` selects how the region is described:\n\n    - `tile`: 1 to 5 `i32` coordinates, no `im2colOffsets`.\n    - `im2col`: 3 to 5 `i32` coordinates and `dims - 2` `i16` `im2colOffsets`.\n    - `im2col_w` and `im2col_w_128`: 3 to 5 `i32` coordinates\n      and exactly two `i16` `im2colOffsets`, the `wHalo` and `wOffset`.\n    - `tile_gather4`: exactly five `i32` coordinates describing a 2D tensor:\n      the column index `x0` followed by the four row indices `y0` to `y3`.\n\n    `evictPriority` defaults to `evict_normal` when omitted, which is the only\n    legal value.\n\n    The instruction completes as part of the bulk async-group;\n    use the existing bulk-group commit and wait operations\n    to synchronize with it.\n\n    Examples:\n    ```mlir\n    nvvm.applypriority.async.bulk.tensor %desc, box[%x] : !llvm.ptr\n    nvvm.applypriority.async.bulk.tensor %desc, box[%x, %y, %z] im2col[%off] mode = im2col : !llvm.ptr\n    nvvm.applypriority.async.bulk.tensor %desc, box[%x, %y0, %y1, %y2, %y3] mode = tile_gather4 : !llvm.ptr\n    ```\n\n    [For more information, see PTX ISA](https://docs.nvidia.com/cuda/parallel-thread-execution/index.html#data-movement-and-conversion-instructions-applypriority)",
+    "operands": [
+      { "name": "tmaDescriptor", "type": "LLVM_PointerGeneric" },
+      { "name": "coordinates", "type": "Variadic<I32>" },
+      { "name": "im2colOffsets", "type": "Variadic<I16>" }
+    ],
+    "attributes": [
+      { "name": "mode", "type": "DefaultValuedAttr<TMALoadModeAttr{tile|im2col|im2col_w|im2col_w_128|tile_gather4}, TMALoadMode::TILE>" },
+      { "name": "evictPriority", "type": "DefaultValuedAttr<ConfinedAttr<CacheEvictionPriorityAttr{evict_normal|evict_first|evict_last|evict_unchanged|no_allocate}, [ EnumAttrIsOneOf < CacheEvictionPriorityAttr , [ EvictNormal ] > ]>, NVVM::CacheEvictionPriority::EvictNormal>" }
+    ],
+    "traits": [
+      { "type": "AttrSizedOperandSegments" }
+    ],
+    "assemblyFormat": "$tmaDescriptor `,`\n    `box` `[`$coordinates `]`\n    oilist(\n      `im2col` `[` $im2colOffsets `]`\n      | `mode` `=` enum($mode)\n      | `evict_priority` `=` enum($evictPriority)\n    )\n    attr-dict `:` type($tmaDescriptor)"
+  },
+  {
+    "name": "nvvm.applypriority.async.bulk.tensor.override",
+    "summary": "Applies the evict_normal L2 cache eviction priority to a tensor region with tensor-map field overrides",
+    "description": "Applies the `evict_normal` L2 cache eviction priority\n    to the tensor region of the tensor map `tmaDescriptor`\n    while overriding fields of the tensor map with explicit operands.\n    Cache lines in that region that are present in L2\n    and were previously marked `evict_last` are re-marked `evict_normal`;\n    other L2 cache lines in the region are unaffected.\n    The operation does not fetch data into L2.\n\n    `tmaDescriptor` must be a generic pointer to the tensor map\n    and `overrideAddr` must be a global pointer.\n    The override variant is selected by which optional operands are provided:\n\n    - Address-only: only `overrideAddr` is given;\n      the global base address of the tensor map is replaced.\n      Supported in `tile` (1D to 5D),\n      `im2col` and `im2col_w`/`im2col_w_128` (3D to 5D),\n      and `tile_gather4` (2D, requires five coordinates).\n    - Dimension override (`tile`, 1D only):\n      `overrideAddr` plus one `tensorSize` element;\n      the global dimension is replaced too.\n    - Dimension and stride override (`tile`, 2D to 5D only):\n      `overrideAddr` plus `tensorSize`, `lowerStride`, and `upperStride`;\n      the global dimensions and strides are replaced too.\n\n    Each `i16` `tensorSize` element carries an 8-bit dimension value\n    in its low eight bits;\n    the high eight bits must be zero.\n\n    `lowerStride` contains one `i32` element per stride.\n    `upperStride` is a single `i16` packing one 4-bit upper field per stride,\n    starting with stride 0 in the least significant nibble.\n    For a tensor with `dims` dimensions, there are `dims - 1` stride fields;\n    any unused bits of `upperStride` must be zero.\n    For zero-based stride index `i`, the byte stride is computed as:\n    ```text\n    upper_i = (zext(upperStride) >> (4 * i)) & 0xf\n    stride_i = ((upper_i << 32) | zext(lowerStride[i])) << 4\n    ```\n    For example, for a 3D tensor, `upperStride = 0x21` supplies\n    upper fields 1 and 2 for strides 0 and 1, respectively.\n\n    `overrideAddr` must be 16-byte aligned,\n    and the 128 KiB range beginning at that address\n    must be allocated and accessible while the instruction executes.\n    When dimensions or strides are overridden,\n    the tensor start coordinates must be zero at execution time.\n\n    `coordinates`, `im2colOffsets`, and `mode` follow the same rules as\n    `nvvm.applypriority.async.bulk.tensor`.\n\n    `evictPriority` defaults to `evict_normal` when omitted, which is the only\n    legal value.\n\n    The instruction completes as part of the bulk async-group;\n    use the existing bulk-group commit and wait operations\n    to synchronize with it.\n\n    Examples:\n    ```mlir\n    nvvm.applypriority.async.bulk.tensor.override %desc, %addr, box[%x] : !llvm.ptr, !llvm.ptr<1>\n    nvvm.applypriority.async.bulk.tensor.override %desc, %addr, box[%zero] tensor_size[%ts] : !llvm.ptr, !llvm.ptr<1>\n    nvvm.applypriority.async.bulk.tensor.override %desc, %addr, box[%zero, %zero] tensor_size[%ts0, %ts1] lower_stride[%stride] upper_stride[%upper] : !llvm.ptr, !llvm.ptr<1>\n    ```\n\n    [For more information, see PTX ISA](https://docs.nvidia.com/cuda/parallel-thread-execution/index.html#data-movement-and-conversion-instructions-applypriority)",
+    "operands": [
+      { "name": "tmaDescriptor", "type": "LLVM_PointerGeneric" },
+      { "name": "overrideAddr", "type": "LLVM_PointerGlobal" },
+      { "name": "coordinates", "type": "Variadic<I32>" },
+      { "name": "tensorSize", "type": "Variadic<I16>" },
+      { "name": "lowerStride", "type": "Variadic<I32>" },
+      { "name": "upperStride", "type": "Optional<I16>" },
+      { "name": "im2colOffsets", "type": "Variadic<I16>" }
+    ],
+    "attributes": [
+      { "name": "mode", "type": "DefaultValuedAttr<TMALoadModeAttr{tile|im2col|im2col_w|im2col_w_128|tile_gather4}, TMALoadMode::TILE>" },
+      { "name": "evictPriority", "type": "DefaultValuedAttr<ConfinedAttr<CacheEvictionPriorityAttr{evict_normal|evict_first|evict_last|evict_unchanged|no_allocate}, [ EnumAttrIsOneOf < CacheEvictionPriorityAttr , [ EvictNormal ] > ]>, NVVM::CacheEvictionPriority::EvictNormal>" }
+    ],
+    "traits": [
+      { "type": "AttrSizedOperandSegments" }
+    ],
+    "assemblyFormat": "$tmaDescriptor `,`\n    $overrideAddr `,`\n    `box` `[`$coordinates `]`\n    oilist(\n      `tensor_size` `[` $tensorSize `]`\n      | `lower_stride` `[` $lowerStride `]`\n      | `upper_stride` `[` $upperStride `]`\n      | `im2col` `[` $im2colOffsets `]`\n      | `mode` `=` enum($mode)\n      | `evict_priority` `=` enum($evictPriority)\n    )\n    attr-dict `:` type($tmaDescriptor) `,` type($overrideAddr)"
+  },
+  {
     "name": "nvvm.bar.warp.sync",
     "summary": "Warp Barrier Synchronization Op",
     "description": "The `nvvm.bar.warp.sync` operation performs barrier synchronization for threads \n    within a warp. \n\n    This operation causes the executing thread to wait until all threads corresponding \n    to the `mask` operand have executed a `bar.warp.sync` with the same mask value \n    before resuming execution.\n\n    The `mask` operand specifies the threads participating in the barrier, where each \n    bit position corresponds to the thread's lane ID within the warp. Only threads with \n    their corresponding bit set in the mask participate in the barrier synchronization.\n\n    **Important constraints**:\n    - The behavior is undefined if the executing thread is not included in the mask \n      (i.e., the bit corresponding to the thread's lane ID is not set)\n    - For compute capability sm_6x or below, all threads in the mask must execute \n      the same `bar.warp.sync` instruction in convergence\n\n    This operation also guarantees memory ordering among participating threads. \n    Threads within the warp that wish to communicate via memory can store to memory, \n    execute `bar.warp.sync`, and then safely read values stored by other threads \n    in the warp.\n\n    [For more information, see PTX ISA](https://docs.nvidia.com/cuda/parallel-thread-execution/index.html#parallel-synchronization-and-communication-instructions-bar-warp-sync)",
@@ -35092,37 +35145,39 @@
   {
     "name": "nvvm.mbarrier.test.wait",
     "summary": "MBarrier Non-Blocking Test Wait Operation",
-    "description": "The `nvvm.mbarrier.test.wait` operation performs a non-blocking test for the\n    completion of a specific phase of an *mbarrier object*. It uses the default\n    `.acquire.cta` semantics. This acquire pattern establishes memory ordering for\n    operations occurring in program order after this wait instruction by making\n    operations from other threads in the CTA visible to subsequent operations in the current\n    thread. When this wait completes, it synchronizes with the corresponding release\n    pattern from the `mbarrier.arrive` operation, establishing memory ordering within\n    the CTA.\n\n    This operation tests whether the mbarrier phase specified by the state operand\n    has completed. It is a non-blocking instruction that immediately returns the\n    completion status without suspending the executing thread.\n\n    The operation takes the following operands:\n    - `addr`: A pointer to the memory location of the *mbarrier object*. Uses generic\n      addressing, but the address must still be in the shared memory space.\n    - `stateOrPhase`: This argument represents a `state` when it is a 64-bit value\n      and represents a `phase` when it is a 32-bit value. The `state` is an opaque\n      value returned by a previous `mbarrier.arrive` operation on the same\n      *mbarrier object* during the current or immediately preceding phase.\n      The `phase` is an integer specifying the phase parity (0 or 1).\n      Even phases have parity 0, odd phases have parity 1.\n    - `scope`: This specifies the set of threads that directly observe the memory\n      synchronizing effect of the `mbarrier.test.wait` operation.\n    - `relaxed`: When set to true, the `arrive` operation has relaxed memory semantics\n      and does not provide any ordering or visibility guarantees.\n\n    The operation returns a boolean value indicating whether the specified phase \n    has completed:\n    - `true`: The immediately preceding phase has completed\n    - `false`: The phase is still incomplete (current phase)\n\n    **Memory ordering guarantees**: When this wait returns true, the following \n    ordering guarantees hold:\n\n    1. All memory accesses (except async operations) requested prior to\n       `mbarrier.arrive` having release semantics by participating CTA threads\n       are visible to the executing thread.\n    2. All `cp.async` operations requested prior to `cp.async.mbarrier.arrive`\n       by participating CTA threads are visible to the executing thread.\n    3. All `cp.async.bulk` operations using the same *mbarrier object* requested\n       prior to `mbarrier.arrive` having release semantics by participating CTA\n       threads are visible to the executing thread.\n    4. Memory accesses requested after this wait are not visible to memory\n       accesses performed prior to `mbarrier.arrive` by other participating\n       threads.\n    5. No ordering guarantee exists for memory accesses by the same thread\n       between `mbarrier.arrive` and this wait.\n\n    [For more information, see PTX ISA](https://docs.nvidia.com/cuda/parallel-thread-execution/#parallel-synchronization-and-communication-instructions-mbarrier-test-wait-try-wait)",
+    "description": "The `nvvm.mbarrier.test.wait` operation performs a non-blocking test for the\n    completion of a specific phase of an *mbarrier object*. It uses the default\n    `.acquire.cta` semantics. This acquire pattern establishes memory ordering for\n    operations occurring in program order after this wait instruction by making\n    operations from other threads in the CTA visible to subsequent operations in the current\n    thread. When this wait completes, it synchronizes with the corresponding release\n    pattern from the `mbarrier.arrive` operation, establishing memory ordering within\n    the CTA.\n\n    This operation tests whether the mbarrier phase specified by the state operand\n    has completed. It is a non-blocking instruction that immediately returns the\n    completion status without suspending the executing thread.\n\n    The operation takes the following operands:\n    - `addr`: A pointer to the memory location of the *mbarrier object*. Uses generic\n      addressing, but the address must still be in the shared memory space.\n    - `stateOrPhase`: This argument represents a `state` when it is a 64-bit value\n      and represents a `phase` when it is a 32-bit value. The `state` is an opaque\n      value returned by a previous `mbarrier.arrive` operation on the same\n      *mbarrier object* during the current or immediately preceding phase.\n      The `phase` is an integer specifying the phase parity (0 or 1).\n      Even phases have parity 0, odd phases have parity 1.\n    - `scope`: This specifies the set of threads that directly observe the memory\n      synchronizing effect of the `mbarrier.test.wait` operation.\n    - `relaxed`: When set to true, the `wait` operation has relaxed memory semantics\n      and does not provide any ordering or visibility guarantees.\n    - `phase`: Selects the PTX `.phase_type` qualifier. `none` (the default)\n      omits the qualifier and checks completion of the primary phase without\n      report results. `primary` checks completion of the primary phase and\n      enables the report result described below. `conditional` requires an\n      `i32` phase parity operand and checks completion of the conditional\n      phase, which can complete independently from the primary phase; it does\n      not produce report results. For `.layout::v0` mbarrier objects, the\n      primary and conditional phases complete in unison and `reportPredicate`\n      and `reportValue` are always zero.\n\n    The operation returns a boolean value indicating whether the specified phase \n    has completed:\n    - `true`: The immediately preceding phase has completed\n    - `false`: The phase is still incomplete (current phase)\n\n    With `phase = primary`, the result may alternatively be a\n    `!llvm.struct<(i1, i1)>` containing the completion result and\n    `reportPredicate`, or a `!llvm.struct<(i1, i1, i32)>` that also contains\n    `reportValue` (a `.b8` value in PTX represented in the `i32` field). The\n    `reportPredicate` and `reportValue` are undefined when completion is\n    `false`. For `.layout::v1` mbarrier objects, the conditional phase advances\n    only if the payload report is zero; if `reportPredicate` is zero,\n    `reportValue` is guaranteed to be zero.\n\n    **Memory ordering guarantees**: When this wait returns true, the following \n    ordering guarantees hold:\n\n    1. All memory accesses (except async operations) requested prior to\n       `mbarrier.arrive` having release semantics by participating CTA threads\n       are visible to the executing thread.\n    2. All `cp.async` operations requested prior to `cp.async.mbarrier.arrive`\n       by participating CTA threads are visible to the executing thread.\n    3. All `cp.async.bulk` operations using the same *mbarrier object* requested\n       prior to `mbarrier.arrive` having release semantics by participating CTA\n       threads are visible to the executing thread.\n    4. Memory accesses requested after this wait are not visible to memory\n       accesses performed prior to `mbarrier.arrive` by other participating\n       threads.\n    5. No ordering guarantee exists for memory accesses by the same thread\n       between `mbarrier.arrive` and this wait.\n\n    The phase selection and report results require `sm_90` or higher. Similarly, cluster scope and relaxed semantics\n    also require `sm_90` or higher.\n\n    [For more information, see PTX ISA](https://docs.nvidia.com/cuda/parallel-thread-execution/#parallel-synchronization-and-communication-instructions-mbarrier-test-wait-try-wait)",
     "operands": [
       { "name": "addr", "type": "AnyTypeOf<[LLVM_PointerGeneric, LLVM_PointerShared]>" },
       { "name": "stateOrPhase", "type": "AnyTypeOf<[I64, I32]>" }
     ],
     "results": [
-      { "name": "res", "type": "I1" }
+      { "name": "res", "type": "AnyTypeOf<[I1, LLVM_AnyStruct]>" }
     ],
     "attributes": [
       { "name": "scope", "type": "DefaultValuedAttr<MemScopeKindAttr{cta|cluster|gpu|sys}, MemScopeKind::CTA>" },
-      { "name": "relaxed", "type": "DefaultValuedAttr<BoolAttr, false>" }
+      { "name": "relaxed", "type": "DefaultValuedAttr<BoolAttr, false>" },
+      { "name": "mbarrierPhase", "type": "DefaultValuedAttr<NVVM_MBarrierPhaseAttr{none|primary|conditional}, MBarrierPhase::NONE>" }
     ],
-    "assemblyFormat": "$addr `,` $stateOrPhase oilist(\n      `scope` `=` enum($scope) | `relaxed` `=` $relaxed\n    ) attr-dict `:` type(operands) `->` type($res)"
+    "assemblyFormat": "$addr `,` $stateOrPhase oilist(\n      `scope` `=` enum($scope) | `relaxed` `=` $relaxed |\n      `phase` `=` enum($mbarrierPhase)\n    ) attr-dict `:` type(operands) `->` type($res)"
   },
   {
     "name": "nvvm.mbarrier.try_wait",
     "summary": "MBarrier try wait on state or phase with an optional timelimit",
-    "description": "The `nvvm.mbarrier.try_wait` operation checks whether the specified\n    *mbarrier object* at `addr` has completed the given phase. Note that\n    unlike the `nvvm.mbarrier.test.wait` operation, the try_wait operation\n    is a potentially-blocking one. If the phase is not yet complete, the\n    calling thread may be suspended. A suspended thread resumes execution\n    once the phase completes or when a system-defined timeout occurs.\n    Optionally, the `ticks` operand can be used to provide a custom timeout\n    (in nanoseconds), overriding the system-defined one. The semantics of\n    this operation and its operands are otherwise similar to those of the\n    `nvvm.mbarrier.test.wait` Op.\n\n    [For more information, see PTX ISA](https://docs.nvidia.com/cuda/parallel-thread-execution/#parallel-synchronization-and-communication-instructions-mbarrier-test-wait-try-wait)",
+    "description": "The `nvvm.mbarrier.try_wait` operation checks whether the specified\n    *mbarrier object* at `addr` has completed the given phase. Note that\n    unlike the `nvvm.mbarrier.test.wait` operation, the try_wait operation\n    is a potentially-blocking one. If the phase is not yet complete, the\n    calling thread may be suspended. A suspended thread resumes execution\n    once the phase completes or when a system-defined timeout occurs.\n    Optionally, the `ticks` operand can be used to provide a custom timeout\n    (in nanoseconds), overriding the system-defined one. The semantics of\n    this operation and its operands are otherwise similar to those of the\n    `nvvm.mbarrier.test.wait` Op.\n\n    The `phase` attribute selects the PTX `.phase_type` qualifier using the\n    same rules as the `nvvm.mbarrier.test.wait` operation mentioned above.\n\n    The phase selection and report results require `sm_90` or higher.\n\n    [For more information, see PTX ISA](https://docs.nvidia.com/cuda/parallel-thread-execution/#parallel-synchronization-and-communication-instructions-mbarrier-test-wait-try-wait)",
     "operands": [
       { "name": "addr", "type": "AnyTypeOf<[LLVM_PointerGeneric, LLVM_PointerShared]>" },
       { "name": "stateOrPhase", "type": "AnyTypeOf<[I64, I32]>" },
       { "name": "ticks", "type": "Optional<I32>" }
     ],
     "results": [
-      { "name": "res", "type": "I1" }
+      { "name": "res", "type": "AnyTypeOf<[I1, LLVM_AnyStruct]>" }
     ],
     "attributes": [
       { "name": "scope", "type": "DefaultValuedAttr<MemScopeKindAttr{cta|cluster|gpu|sys}, MemScopeKind::CTA>" },
-      { "name": "relaxed", "type": "DefaultValuedAttr<BoolAttr, false>" }
+      { "name": "relaxed", "type": "DefaultValuedAttr<BoolAttr, false>" },
+      { "name": "mbarrierPhase", "type": "DefaultValuedAttr<NVVM_MBarrierPhaseAttr{none|primary|conditional}, MBarrierPhase::NONE>" }
     ],
-    "assemblyFormat": "$addr `,` $stateOrPhase (`,` $ticks^)? oilist(\n      `scope` `=` enum($scope) | `relaxed` `=` $relaxed\n    ) attr-dict `:` type(operands) `->` type($res)"
+    "assemblyFormat": "$addr `,` $stateOrPhase (`,` $ticks^)? oilist(\n      `scope` `=` enum($scope) | `relaxed` `=` $relaxed |\n      `phase` `=` enum($mbarrierPhase)\n    ) attr-dict `:` type(operands) `->` type($res)"
   },
   {
     "name": "nvvm.mbarrier.try_wait.parity",
@@ -118743,7 +118798,7 @@
   {
     "name": "triton_xla.extract",
     "summary": "Extract a tile from a pointer.",
-    "description": "Offsets, strides, and sizes operands specify the result tensor tile\n    to extract. Shape and minor-to-major layout specify the layout of the source\n    pointer.\n\n    Assembly format:\n      from %src as memref<...> [%offsets] [%sizes] [%strides] : tensor_type\n\n    Example:\n      ```\n      %extracted_tensor = triton_xla.extract from %src\n        as memref<512x128xbf16, #xtile.layout<[1, 0]>>\n        [0, 0] [16, 64] [128, 1] : tensor<16x64xbf16>\n      ```",
+    "description": "Offsets, strides, and sizes operands specify the result tensor tile\n    to extract. Shape and minor-to-major layout specify the layout of the source\n    pointer.\n\n    Out-of-bounds elements (including those addressed by negative coordinates)\n    are zero-filled across all lowering paths (pointer-tensor `tt.load`, TMA,\n    and TDM).\n\n    Assembly format:\n      from %src as memref<...> [%offsets] [%sizes] [%strides] : tensor_type\n\n    Example:\n      ```\n      %extracted_tensor = triton_xla.extract from %src\n        as memref<512x128xbf16, #xtile.layout<[1, 0]>>\n        [0, 0] [16, 64] [128, 1] : tensor<16x64xbf16>\n      ```",
     "operands": [
       { "name": "src", "type": "TT_Ptr" },
       { "name": "offsets", "type": "Variadic<Index>" },
@@ -143420,6 +143475,24 @@
     "assemblyFormat": "$signal_buffers `,` $rank `,` $epoch (`,` $signal_slot^)? prop-dict\n    attr-dict `:` type($signal_buffers)"
   },
   {
+    "name": "xtile.batch",
+    "summary": "Execute a tiled region across a 1D batch of lanes.",
+    "description": "Evaluates `body` independently for each lane `k` in `[0, size)` and stacks\n    the yielded values along a new leading dimension of static padded extent\n    `B >= size`. Lanes `k` in `[size, B)` are padding lanes.\n\n    Each tensor in `inputs` must have static leading dimension `B`. The entry\n    block of `body` takes `1 + len(inputs)` arguments: an `index` induction\n    variable `k` followed by slice `k` of each input along dimension 0 (the\n    element scalar when the input has rank 1, or a tensor with rank reduced by 1\n    otherwise). Values captured from enclosing scopes are shared across all\n    lanes.\n\n    The region must end with `xtile.yield` returning one value per result; each\n    result has leading dimension `B` followed by the corresponding yielded\n    shape (yielding either a scalar `T` or `tensor<T>` produces `tensor<BxT>`).\n\n    Example:\n    ```mlir\n    %0 = xtile.batch(%idx) size = 4 : (tensor<4xi32>) -> tensor<4x1x32xf32> {\n    ^bb0(%iv: index, %i: i32):\n      ...\n      xtile.yield %val : tensor<1x32xf32>\n    }\n    ```",
+    "operands": [
+      { "name": "inputs", "type": "Variadic<AnyRankedTensor>" }
+    ],
+    "results": [
+      { "name": "results", "type": "Variadic<AnyRankedTensor>" }
+    ],
+    "attributes": [
+      { "name": "size", "type": "I64Attr" }
+    ],
+    "regions": [
+      { "name": "body", "type": "SizedRegion<1>" }
+    ],
+    "assemblyFormat": "`(` $inputs `)` `size` `=` $size attr-dict\n    `:` functional-type($inputs, $results)\n    $body"
+  },
+  {
     "name": "xtile.dot_scaled",
     "summary": "dot_scaled",
     "description": "$result = matrix_multiply(scale($lhs, $lhs_scale), scale($rhs, $rhs_scale)).\n        Where scale(x, s) is a function that applies the scale per block following microscaling spec.",
@@ -143483,6 +143556,26 @@
       { "name": "strides", "type": "DenseI64ArrayAttr" }
     ],
     "assemblyFormat": "$source `[` $offsets `]` $full_tile_shape $strides\n    `:` type($source) `->` type($result) attr-dict"
+  },
+  {
+    "name": "xtile.gather",
+    "summary": "Gather a batch of tiles from a memref.",
+    "description": "Batched version of `xtile.extract`. Reads a tensor of shape\n    `[batch_shape..., tile_shape...]` from `source`, where `tile_shape` has the\n    same rank as `source` and `batch_shape` is a non-empty list of leading batch\n    dimensions:\n\n    ```\n    result shape: [ b[0] .. b[W-1], b[W] .. b[B-1] | t[0] .. t[R-1] ]\n                    |<- window ->|                   |<tile_shape>|\n                    |<------ batch_shape ------->|   (rank = source)\n                    masked where b[k] >= batch_bounds[k];\n                    index_batch_dims may index any b[k] in [0, B)\n    ```\n\n    Each batch coordinate `b` extracts one tile of shape `tile_shape` with\n    intra-tile stride `strides[d]` along each `source` dimension `d`. A batch\n    axis varies the tile's starting offset in two ways, which may be combined\n    on the same op (for example, `reduce-window(gather(src, idx))`):\n\n    - **Index tensors (`offsets`, `index_batch_dims`):** `offsets` has one\n      entry per `source` dimension `d`: either a scalar `index` (broadcast over\n      all batch positions) or a ranked signless integer tensor (interpreted as\n      signed). `index_batch_dims` concatenates, in ascending order of `d`, the\n      batch axes in `[0, B)` indexed by each tensor `offsets[d]` (scalar `index`\n      entries consume 0 items). For example, if `offsets[0]` has rank 2 and\n      `offsets[1]` has rank 1, `index_batch_dims = [a, b, c]` maps `offsets[0]`\n      to batch axes `(a, b)` and `offsets[1]` to batch axis `c`. Different\n      `offsets[d]` may reference the same batch axis, and may also reference a\n      window axis.\n\n    - **Affine window steps (`window_dims`, `window_steps`):** Leading batch\n      axes `w` in `[0, W)` (`W = len(window_dims)`) add `b[w] * window_steps[w]`\n      to `source` dimension `window_dims[w]`. Multiple window axes may target\n      the same `source` dimension (for example, nested `reduce-window`).\n\n    Together, for each `source` dimension `d`, batch coordinate `b`, and\n    intra-tile position `pos_d` in `[0, tile_shape[d])`, the `source` index is:\n      `offsets[d](b) + pos_d * strides[d] + sum_{w : window_dims[w] == d} b[w] * window_steps[w]`\n\n    **Masking:** `batch_shape` may be padded (for example, to a power of two);\n    `batch_bounds[k]` gives the logical extent along batch axis `k`. Unlike\n    `xtile.extract` (where out-of-bounds values are unspecified), lanes with\n    `b[k] >= batch_bounds[k]` or with any `source` coordinate outside\n    `[0, source_shape[d])` do not read memory and return zero.\n\n    Example 1 (index-tensor gather: batch axis 0 indexes `source` dim 0):\n    ```mlir\n    %0 = xtile.gather %src[%idx, %off : tensor<4xi32>, index] <\n      strides = [1, 1],\n      batch_bounds = [4],\n      index_batch_dims = [0]\n    > : memref<200x64xf32> -> tensor<4x1x32xf32>\n    ```\n\n    Example 2 (1D windowed extract with `%off = 0`: window size 3 padded to 4,\n    intra-tile stride 2, window step 1; 2D windows add two leading batch axes):\n    ```\n    source idx:  0  1  2  3  4  5  6  7  8\n    b=0:        [0     2     4     6]       <- strides = [2] (intra-tile step)\n    b=1:           [1     3     5     7]    <- shifted by window_steps = [1]\n    b=2:              [2     4     6     8]\n    b=3:        [0     0     0     0]       <- b >= batch_bounds (3), masked\n    ```\n    ```mlir\n    %1 = xtile.gather %src[%off : index] <\n      strides = [2],\n      batch_bounds = [3],\n      window_dims = [0],\n      window_steps = [1]\n    > : memref<9xf32> -> tensor<4x4xf32>\n    ```\n\n    Example 3 (combined: batch axis 0 steps `source` dim 1, batch axis 1\n    indexes `source` dim 0):\n    ```mlir\n    %2 = xtile.gather %src[%idx, %off : tensor<4xi32>, index] <\n      strides = [1, 1],\n      batch_bounds = [3, 4],\n      index_batch_dims = [1],\n      window_dims = [1],\n      window_steps = [1]\n    > : memref<100x64xf32> -> tensor<4x4x1x8xf32>\n    ```",
+    "operands": [
+      { "name": "source", "type": "AnyMemRef" },
+      { "name": "offsets", "type": "Variadic<AnyTypeOf<[ Index, AnyRankedTensor ]>>" }
+    ],
+    "results": [
+      { "name": "result", "type": "AnyRankedTensor" }
+    ],
+    "attributes": [
+      { "name": "strides", "type": "DenseI64ArrayAttr" },
+      { "name": "batch_bounds", "type": "DenseI64ArrayAttr" },
+      { "name": "index_batch_dims", "type": "DefaultValuedAttr<DenseI64ArrayAttr, {}>" },
+      { "name": "window_dims", "type": "DefaultValuedAttr<DenseI64ArrayAttr, {}>" },
+      { "name": "window_steps", "type": "DefaultValuedAttr<DenseI64ArrayAttr, {}>" }
+    ],
+    "assemblyFormat": "$source `[` $offsets `:` type($offsets) `]` prop-dict attr-dict\n    `:` type($source) `->` type($result)"
   },
   {
     "name": "xtile.insert",
@@ -143630,7 +143723,7 @@
   {
     "name": "xtile.yield",
     "summary": "Yield values from an xtile region",
-    "description": "This operation yields values from an xtile region, such as the body of\n    an xtile.scan operation. It can yield values of any type, including\n    scalars and tensors.",
+    "description": "This operation yields values from an xtile region, such as the body of\n    an xtile.batch or xtile.scan operation. It can yield values of any type,\n    including scalars and tensors.",
     "operands": [
       { "name": "results", "type": "Variadic<AnyType>" }
     ],

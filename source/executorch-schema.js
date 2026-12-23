@@ -495,7 +495,8 @@ fb_xnnpack.XNNDatatype = {
     xnn_datatype_qpint8: 11, '11': 'xnn_datatype_qpint8',
     xnn_datatype_int32: 12, '12': 'xnn_datatype_int32',
     xnn_datatype_pfp32: 13, '13': 'xnn_datatype_pfp32',
-    xnn_datatype_bf16: 14, '14': 'xnn_datatype_bf16'
+    xnn_datatype_bf16: 14, '14': 'xnn_datatype_bf16',
+    xnn_datatype_qcint2: 15, '15': 'xnn_datatype_qcint2'
 };
 
 fb_xnnpack.XNNQuantParams = class {
