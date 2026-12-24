@@ -644,7 +644,8 @@ fb_xnnpack.XNodeUnion = class {
             case 47: return fb_xnnpack.XNNCos.decode(reader, position);
             case 48: return fb_xnnpack.XNNApproxGelu.decode(reader, position);
             case 49: return fb_xnnpack.XNNDepthToSpace2d.decode(reader, position);
-            case 50: return fb_xnnpack._XNNStaticReduce.decode(reader, position);
+            case 50: return fb_xnnpack.XNNStaticMean.decode(reader, position);
+            case 51: return fb_xnnpack.XNNStaticMax.decode(reader, position);
             default: return undefined;
         }
     }
@@ -871,8 +872,8 @@ fb_xnnpack.XNNDepthToSpace2d = class XNNDepthToSpace2d {
 
 fb_xnnpack._XNNStaticReduce = class _XNNStaticReduce {
 
-    static decode(reader, position) {
-        const $ = new fb_xnnpack._XNNStaticReduce();
+    static decode(reader, position, $) {
+        $ = $ || new fb_xnnpack._XNNStaticReduce();
         $.reduction_axes = reader.array(position, 4, Uint32Array);
         $.input_id = reader.uint32_(position, 6, 0);
         $.output_id = reader.uint32_(position, 8, 0);
@@ -1318,6 +1319,24 @@ fb_xnnpack.XNNApproxGelu = class XNNApproxGelu {
     }
 };
 
+fb_xnnpack.XNNStaticMean = class XNNStaticMean {
+
+    static decode(reader, position) {
+        const $ = new fb_xnnpack.XNNStaticMean();
+        fb_xnnpack._XNNStaticReduce.decode(reader, position, $);
+        return $;
+    }
+};
+
+fb_xnnpack.XNNStaticMax = class XNNStaticMax {
+
+    static decode(reader, position) {
+        const $ = new fb_xnnpack.XNNStaticMax();
+        fb_xnnpack._XNNStaticReduce.decode(reader, position, $);
+        return $;
+    }
+};
+
 vkgraph.OperatorCall = class OperatorCall {
 
     static decode(reader, position) {
@@ -1372,6 +1391,7 @@ vkgraph.VkTensor = class VkTensor {
         $.storage_type = reader.uint8_(position, 12, 255);
         $.memory_layout = reader.uint8_(position, 14, 255);
         $.staging_datatype = reader.int8_(position, 16, 127);
+        $.persistent = reader.bool_(position, 18, false);
         return $;
     }
 };

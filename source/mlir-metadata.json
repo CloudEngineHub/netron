@@ -71645,6 +71645,18 @@
     "assemblyFormat": "$ctx `,` $arg `,` $error_code `,` $msg attr-dict"
   },
   {
+    "name": "tf_framework.clone",
+    "summary": "clone a buffer within the TF framework",
+    "description": "Clones the data in the input memref view into an implicitly defined output\n    view. This temporary operation is inserted during buffer deallocation and\n    simplified away during canonicalization when paired with a redundant\n    deallocation.",
+    "operands": [
+      { "name": "input", "type": "AnyRankedOrUnrankedMemRef" }
+    ],
+    "results": [
+      { "name": "output", "type": "AnyRankedOrUnrankedMemRef" }
+    ],
+    "assemblyFormat": "$input attr-dict `:` type($input) `to` type($output)"
+  },
+  {
     "name": "tf_framework.dealloc",
     "summary": "deallocation of tensors that uses TF Framework",
     "description": "Deallocation of tensors during kernel execution in the Compute method.\n\n    This should be used to deallocate any temporary memref that was allocated\n    with `tf_framework.alloc`.\n    Corresponds to `Allocator::DeallocateRaw` in\n    tensorflow/core/framework/allocator.h.",
