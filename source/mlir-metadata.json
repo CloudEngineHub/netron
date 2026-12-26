@@ -34492,19 +34492,19 @@
   {
     "name": "nvvm.cp.async.bulk.shared.cluster.global",
     "summary": "Async bulk copy from global to Shared {cta or cluster} memory",
-    "description": "Initiates an asynchronous copy operation from global memory to shared\n    memory or shared_cluster memory.\n\n    The `multicastMask` operand is optional and can be used only when the\n    destination is shared::cluster memory. When it is present, this Op copies\n    data from global memory to shared memory of multiple CTAs in the cluster.\n    Operand `multicastMask` specifies the destination CTAs in the cluster such\n    that each bit position in the 16-bit `multicastMask` operand corresponds to\n    the `nvvm.read.ptx.sreg.ctaid` of the destination CTA. \n\n    The `l2CacheHint` operand is optional, and it is used to specify cache\n    eviction policy that may be used during the memory access.\n    \n    [For more information, see PTX ISA](https://docs.nvidia.com/cuda/parallel-thread-execution/index.html#data-movement-and-conversion-instructions-cp-async-bulk)",
+    "description": "Initiates an asynchronous copy operation from global memory to shared\n    memory or shared_cluster memory.\n\n    The `multicastMask` operand is optional and can be used only when the\n    destination is shared::cluster memory. When it is present, this Op copies\n    data from global memory to shared memory of multiple CTAs in the cluster.\n    Operand `multicastMask` specifies the destination CTAs in the cluster such\n    that each bit position in the 16-bit or 32-bit `multicastMask` operand\n    corresponds to the `nvvm.read.ptx.sreg.ctaid` of the destination CTA.\n\n    The `l2CacheHint` operand is optional, and it is used to specify cache\n    eviction policy that may be used during the memory access.\n    \n    [For more information, see PTX ISA](https://docs.nvidia.com/cuda/parallel-thread-execution/index.html#data-movement-and-conversion-instructions-cp-async-bulk)",
     "operands": [
       { "name": "dstMem", "type": "AnyTypeOf<[LLVM_PointerShared, LLVM_PointerSharedCluster]>" },
       { "name": "srcMem", "type": "LLVM_PointerGlobal" },
       { "name": "mbar", "type": "LLVM_PointerShared" },
       { "name": "size", "type": "I32" },
-      { "name": "multicastMask", "type": "Optional<I16>" },
+      { "name": "multicastMask", "type": "Optional<AnyTypeOf<[ I16, I32 ]>>" },
       { "name": "l2CacheHint", "type": "Optional<I64>" }
     ],
     "traits": [
       { "type": "AttrSizedOperandSegments" }
     ],
-    "assemblyFormat": "$dstMem `,` $srcMem `,` $mbar `,` $size\n    (`multicast_mask` `=` $multicastMask^ )?\n    (`l2_cache_hint` `=` $l2CacheHint^ )?\n    attr-dict  `:` type($dstMem) `,` type($srcMem)"
+    "assemblyFormat": "$dstMem `,` $srcMem `,` $mbar `,` $size\n    (`multicast_mask` `=` $multicastMask^ )?\n    (`l2_cache_hint` `=` $l2CacheHint^ )?\n    attr-dict `:` type($dstMem) `,` type($srcMem) (`,` type($multicastMask)^)?"
   },
   {
     "name": "nvvm.cp.async.bulk.shared.cluster.shared.cta",
@@ -34618,14 +34618,14 @@
   },
   {
     "name": "nvvm.cp.async.bulk.tensor.shared.cluster.global",
-    "description": "Initiates an asynchronous copy operation on the tensor data from global \n    memory to shared::cluster (or) shared::cta memory. This Op supports all\n    the load modes specified in `TMALoadMode`.\n\n    The `multicastMask` operand is optional. When it is present, the Op copies\n    data from global memory to shared memory of multiple CTAs in the cluster.\n    Operand `multicastMask` specifies the destination CTAs in the cluster such \n    that each bit position in the 16-bit `multicastMask` operand corresponds to\n    the `nvvm.read.ptx.sreg.ctaid` of the destination CTA.     \n\n    The `l2CacheHint` operand is optional, and it is used to specify cache \n    eviction policy that may be used during the memory access.\n    \n    When the `isCTAOnly` attribute is set to true, the destination is\n    shared::cta only. Hence, `multicastMask` and `CTAGroup` are not applicable\n    when `isCTAOnly` is true.\n\n    [For more information, see PTX ISA](https://docs.nvidia.com/cuda/parallel-thread-execution/index.html#data-movement-and-conversion-instructions-cp-async-bulk-tensor)",
+    "description": "Initiates an asynchronous copy operation on the tensor data from global \n    memory to shared::cluster (or) shared::cta memory. This Op supports all\n    the load modes specified in `TMALoadMode`.\n\n    The `multicastMask` operand is optional. When it is present, the Op copies\n    data from global memory to shared memory of multiple CTAs in the cluster.\n    Operand `multicastMask` specifies the destination CTAs in the cluster such \n    that each bit position in the 16-bit or 32-bit `multicastMask` operand\n    corresponds to the `nvvm.read.ptx.sreg.ctaid` of the destination CTA.\n\n    The `l2CacheHint` operand is optional, and it is used to specify cache \n    eviction policy that may be used during the memory access.\n    \n    When the `isCTAOnly` attribute is set to true, the destination is\n    shared::cta only. Hence, `multicastMask` and `CTAGroup` are not applicable\n    when `isCTAOnly` is true.\n\n    [For more information, see PTX ISA](https://docs.nvidia.com/cuda/parallel-thread-execution/index.html#data-movement-and-conversion-instructions-cp-async-bulk-tensor)",
     "operands": [
       { "name": "dstMem", "type": "AnyTypeOf<[LLVM_PointerShared, LLVM_PointerSharedCluster]>" },
       { "name": "tmaDescriptor", "type": "LLVM_PointerGeneric" },
       { "name": "coordinates", "type": "Variadic<I32>" },
       { "name": "mbar", "type": "LLVM_PointerShared" },
       { "name": "im2colOffsets", "type": "Variadic<I16>" },
-      { "name": "multicastMask", "type": "Optional<I16>" },
+      { "name": "multicastMask", "type": "Optional<AnyTypeOf<[ I16, I32 ]>>" },
       { "name": "l2CacheHint", "type": "Optional<I64>" },
       { "name": "predicate", "type": "Optional<I1>" }
     ],
@@ -34637,7 +34637,7 @@
     "traits": [
       { "type": "AttrSizedOperandSegments" }
     ],
-    "assemblyFormat": "$dstMem `,` \n    $tmaDescriptor `,` \n    $mbar `,` \n    `box` `[`$coordinates `]` \n    oilist(\n      `im2col` `[` $im2colOffsets `]`\n      | `multicast_mask` `=` $multicastMask\n      | `l2_cache_hint` `=` $l2CacheHint | `predicate` `=` $predicate\n      | `mode` `=` enum($mode) | `cta_only` `=` $isCTAOnly\n      | `group` `=` custom<CTAGroup>($group)\n    )\n    attr-dict  `:` type($dstMem) `,` type($tmaDescriptor)"
+    "assemblyFormat": "$dstMem `,` \n    $tmaDescriptor `,` \n    $mbar `,` \n    `box` `[`$coordinates `]` \n    oilist(\n      `im2col` `[` $im2colOffsets `]`\n      | `multicast_mask` `=` $multicastMask\n      | `l2_cache_hint` `=` $l2CacheHint | `predicate` `=` $predicate\n      | `mode` `=` enum($mode) | `cta_only` `=` $isCTAOnly\n      | `group` `=` custom<CTAGroup>($group)\n    )\n    attr-dict `:` type($dstMem) `,` type($tmaDescriptor) (`,` type($multicastMask)^)?"
   },
   {
     "name": "nvvm.cp.async.bulk.wait_group",
